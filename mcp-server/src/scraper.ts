@@ -756,6 +756,13 @@ export class GitBookScraper {
 
     // Always include the root page in discovered URLs
     this.discoveredUrls.add('/');
+    const sitemapPaths = await this.discoverFromSitemap();
+    for (const path of sitemapPaths) {
+      if (!this.discoveredUrls.has(path)) {
+        this.discoveredUrls.add(path);
+        queue.push(path);
+      }
+    }
 
     console.log('🔍 Starting URL discovery...');
 
@@ -819,6 +826,43 @@ export class GitBookScraper {
     }
     
     console.log(`🔄 Discovery phase finished, returning control to scrapeAllPages...`);
+  }
+
+  private async discoverFromSitemap(): Promise<string[]> {
+    try {
+      const response = await this.fetchWithHeaders(this.joinUrls(this.baseUrl, 'sitemap.xml'));
+      if (!response.ok) return [];
+
+      const xml = await response.text();
+      const $ = cheerio.load(xml, { xmlMode: true });
+      const base = new URL(this.baseUrl);
+      const basePath = base.pathname.endsWith('/') ? base.pathname : `${base.pathname}/`;
+      const paths = new Set<string>();
+
+      $('urlset > url > loc').each((_, element) => {
+        const value = $(element).text().trim();
+        if (!value) return;
+
+        try {
+          const pageUrl = new URL(value);
+          if (pageUrl.origin !== base.origin) return;
+          if (pageUrl.pathname !== base.pathname && !pageUrl.pathname.startsWith(basePath)) return;
+          if (this.isStaticAsset(pageUrl.pathname)) return;
+          paths.add(pageUrl.pathname);
+        } catch {
+          if (gitBookConfig.debug) {
+            console.log(`Ignoring invalid sitemap URL: ${value}`);
+          }
+        }
+      });
+
+      return Array.from(paths);
+    } catch (error) {
+      if (gitBookConfig.debug) {
+        console.log('Sitemap discovery failed:', error);
+      }
+      return [];
+    }
   }
 
   private async discoverFromPath(path: string): Promise<string[]> {
