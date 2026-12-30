@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KN SEO — Personal Indexing Assistant</title>
+<style>
+:root{font-family:Inter,system-ui,Arial,sans-serif;color:#172033;background:#f4f6fb}
+*{box-sizing:border-box}body{margin:0;padding:28px}.wrap{max-width:1000px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}
+h1{font-size:25px;margin:0}p{color:#647084;line-height:1.5}
+.tag{background:#e8efff;color:#2454bd;padding:7px 11px;border-radius:20px;font-size:12px;font-weight:700}
+.panel{background:#fff;border:1px solid #e4e8f0;border-radius:16px;padding:20px;margin:14px 0;box-shadow:0 4px 18px #18294a08}
+label{font-weight:650;font-size:14px;display:block;margin:0 0 8px}
+textarea,input,select{font:inherit;border:1px solid #d9dfeb;border-radius:10px;padding:12px;width:100%;outline:none}
+textarea{min-height:150px;resize:vertical}textarea:focus,input:focus{border-color:#4777e6}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+button,.filebtn{border:0;border-radius:10px;padding:11px 15px;font-weight:650;cursor:pointer;background:#245bd5;color:#fff}
+button.secondary,.filebtn{background:#edf1f8;color:#26354e}button:disabled{opacity:.45;cursor:not-allowed}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.stat{background:#f7f9fd;border-radius:12px;padding:14px}.stat strong{font-size:24px;display:block}.stat span{font-size:12px;color:#69768a}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #edf0f5;vertical-align:top}th{color:#66748a}
+.status{border-radius:20px;padding:4px 8px;font-size:11px;font-weight:700}.valid{background:#e8f7ef;color:#177344}.invalid{background:#fff0ef;color:#b13b34}.pending{background:#fff5df;color:#8a5b00}
+a{color:#245bd5;overflow-wrap:anywhere}.small{font-size:12px;color:#6b778b}.notice{background:#fff8e8;border:1px solid #f1dfad;padding:13px;border-radius:11px;color:#73551b;font-size:13px;line-height:1.5}
+@media(max-width:650px){body{padding:15px}header{align-items:flex-start;flex-direction:column}.stats{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body><main class="wrap">
+<header><div><h1>KN SEO Indexing Assistant</h1><p style="margin:5px 0 0">Personal URL organizer for Google indexing workflow</p></div><span class="tag">PERSONAL TOOL</span></header>
+<section class="panel">
+<label for="urls">Paste URLs (one URL per line)</label>
+<textarea id="urls" placeholder="https://example.com/page-1&#10;https://example.com/page-2"></textarea>
+<div class="actions">
+<button id="add">Add URLs</button>
+<label class="filebtn" for="file" style="margin:0">Import TXT / CSV</label><input id="file" type="file" accept=".txt,.csv" hidden>
+<button class="secondary" id="clearInput">Clear input</button>
+</div>
+<p class="small">Duplicate URLs are automatically skipped. URLs are kept in this page only; nothing is uploaded to a server.</p>
+</section>
+<section class="panel">
+<div class="stats">
+<div class="stat"><strong id="total">0</strong><span>Total URLs</span></div>
+<div class="stat"><strong id="good">0</strong><span>Valid URL format</span></div>
+<div class="stat"><strong id="bad">0</strong><span>Invalid entries</span></div>
+</div>
+<div class="actions">
+<button id="export">Export CSV</button>
+<button class="secondary" id="copy">Copy valid URLs</button>
+<button class="secondary" id="clearAll">Remove all</button>
+</div>
+</section>
+<section class="panel">
+<label>URL list</label>
+<div class="tablewrap"><table><thead><tr><th>URL</th><th>Format</th><th>Google check</th><th></th></tr></thead><tbody id="rows"><tr><td colspan="4" class="small">No URLs added yet.</td></tr></tbody></table></div>
+</section>
+<section class="panel">
+<label>Google workflow</label>
+<p>For each valid URL, open Google Search Console URL Inspection. Choose the correct verified property, inspect the URL, then use “Request indexing” if Google offers it.</p>
+<div class="actions"><button id="openGsc" class="secondary">Open Search Console</button><button id="openSearch" class="secondary">Search selected URL on Google</button></div>
+<p class="small">Select a URL in the table first. Google Search Console controls the inspection and request process.</p>
+<div class="notice"><b>Important:</b> This personal tool validates and organizes URLs. It does not directly force Google to index pages. Google does not provide a general public indexing-submission API for ordinary webpages. The Indexing API is restricted to eligible JobPosting and livestream BroadcastEvent pages. No tool can guarantee indexing.</div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let items=[],selected=-1;
+function valid(u){try{let x=new URL(u);return (x.protocol==='https:'||x.protocol==='http:')&&!!x.hostname&&x.hostname.includes('.')}catch{return false}}
+function render(){
+ $('total').textContent=items.length;$('good').textContent=items.filter(x=>x.ok).length;$('bad').textContent=items.filter(x=>!x.ok).length;
+ $('rows').innerHTML=items.length?'':'<tr><td colspan="4" class="small">No URLs added yet.</td></tr>';
+ items.forEach((x,i)=>{let tr=document.createElement('tr');let td=document.createElement('td');let a=document.createElement('a');a.href=x.url;a.target='_blank';a.rel='noopener';a.textContent=x.url;td.append(a);
+ let st=document.createElement('span');st.className='status '+(x.ok?'valid':'invalid');st.textContent=x.ok?'Valid format':'Invalid';let td2=document.createElement('td');td2.append(st);
+ let td3=document.createElement('td');if(x.ok){let g=document.createElement('a');g.href='https://search.google.com/search-console/inspect?resource_id='+encodeURIComponent(new URL(x.url).origin)+'&id='+encodeURIComponent(x.url);g.target='_blank';g.rel='noopener';g.textContent='Inspect in GSC';td3.append(g)}else td3.textContent='—';
+ let td4=document.createElement('td');let b=document.createElement('button');b.className='secondary';b.textContent=i===selected?'Selected':'Select';b.onclick=()=>{selected=i;render()};td4.append(b);tr.append(td,td2,td3,td4);$('rows').append(tr)});
+}
+function add(raw){let lines=raw.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);let seen=new Set(items.map(x=>x.url));let count=0;for(let url of lines){url=url.replace(/^["']|["']$/g,'');if(!seen.has(url)){items.push({url,ok:valid(url)});seen.add(url);count++}}render();return count}
+$('add').onclick=()=>{let n=add($('urls').value);$('urls').value='';alert(n+' new URL(s) added.')};
+$('file').onchange=async e=>{let f=e.target.files[0];if(f){let n=add(await f.text());alert(n+' new URL(s) imported.')}e.target.value=''};
+$('clearInput').onclick=()=>{$('urls').value=''};
+$('clearAll').onclick=()=>{if(confirm('Remove all URLs from this page?')){items=[];selected=-1;render()}};
+$('copy').onclick=async()=>{let s=items.filter(x=>x.ok).map(x=>x.url).join('\n');if(!s)return alert('No valid URLs to copy.');try{await navigator.clipboard.writeText(s);alert('Valid URLs copied.')}catch{alert('Clipboard permission unavailable. Select and copy from the table.')}};
+$('export').onclick=()=>{let csv='URL,Format\n'+items.map(x=>'"'+x.url.replace(/"/g,'""')+'",'+(x.ok?'Valid':'Invalid')).join('\n');let blob=new Blob([csv],{type:'text/csv'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kn-seo-urls.csv';a.click();URL.revokeObjectURL(a.href)};
+$('openGsc').onclick=()=>window.open('https://search.google.com/search-console','_blank','noopener');
+$('openSearch').onclick=()=>{if(selected<0||!items[selected]?.ok)return alert('Select a valid URL first.');window.open('https://www.google.com/search?q='+encodeURIComponent('site:'+items[selected].url),'_blank','noopener')};
+render();
+</script></body></html>
