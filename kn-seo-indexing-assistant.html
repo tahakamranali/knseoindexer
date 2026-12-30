@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en">
- <meta name="google-site-verification" content="vBiWwuSfcUGavh6PjYlpL62nI5pnA1bw5HmME0oOGNY" />
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>KN SEO — Personal Indexing Assistant</title>
+<meta name="google-site-verification" content="vBiWwuSfcUGavh6PjYlpL62nI5pnA1bw5HmME0oOGNY" />
 <style>
 :root{font-family:Inter,system-ui,Arial,sans-serif;color:#172033;background:#f4f6fb}
 *{box-sizing:border-box}body{margin:0;padding:28px}.wrap{max-width:1000px;margin:auto}
@@ -54,10 +54,16 @@ a{color:#245bd5;overflow-wrap:anywhere}.small{font-size:12px;color:#6b778b}.noti
 <div class="tablewrap"><table><thead><tr><th>URL</th><th>Format</th><th>Google check</th><th></th></tr></thead><tbody id="rows"><tr><td colspan="4" class="small">No URLs added yet.</td></tr></tbody></table></div>
 </section>
 <section class="panel">
+<label>Build a sitemap</label>
+<p>Download an XML sitemap containing your valid URLs, publish it on that website, then submit its public URL in Search Console.</p>
+<div class="actions"><button id="downloadSitemap">Download XML sitemap</button><button id="openSitemaps" class="secondary">Open Search Console sitemaps</button></div>
+<p id="sitemapStatus" class="small" role="status">A sitemap must contain URLs from one website only.</p>
+</section>
+<section class="panel">
 <label>Google workflow</label>
 <p>For each valid URL, open Google Search Console URL Inspection. Choose the correct verified property, inspect the URL, then use “Request indexing” if Google offers it.</p>
 <div class="actions"><button id="openGsc" class="secondary">Open Search Console</button><button id="openSearch" class="secondary">Search selected URL on Google</button></div>
-<p class="small">Select a URL in the table first. Google Search Console controls the inspection and request process.</p>
+<p class="small">Select a URL in the table first. After submitting your sitemap, use URL Inspection for individual pages. Google Search Console controls the request process.</p>
 <div class="notice"><b>Important:</b> This personal tool validates and organizes URLs. It does not directly force Google to index pages. Google does not provide a general public indexing-submission API for ordinary webpages. The Indexing API is restricted to eligible JobPosting and livestream BroadcastEvent pages. No tool can guarantee indexing.</div>
 </section>
 </main>
@@ -79,6 +85,17 @@ $('clearInput').onclick=()=>{$('urls').value=''};
 $('clearAll').onclick=()=>{if(confirm('Remove all URLs from this page?')){items=[];selected=-1;render()}};
 $('copy').onclick=async()=>{let s=items.filter(x=>x.ok).map(x=>x.url).join('\n');if(!s)return alert('No valid URLs to copy.');try{await navigator.clipboard.writeText(s);alert('Valid URLs copied.')}catch{alert('Clipboard permission unavailable. Select and copy from the table.')}};
 $('export').onclick=()=>{let csv='URL,Format\n'+items.map(x=>'"'+x.url.replace(/"/g,'""')+'",'+(x.ok?'Valid':'Invalid')).join('\n');let blob=new Blob([csv],{type:'text/csv'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kn-seo-urls.csv';a.click();URL.revokeObjectURL(a.href)};
+$('downloadSitemap').onclick=()=>{
+ const urls=items.filter(x=>x.ok).map(x=>new URL(x.url).href);
+ if(!urls.length){$('sitemapStatus').textContent='Add at least one valid URL before creating a sitemap.';return}
+ const origins=new Set(urls.map(url=>new URL(url).origin));
+ if(origins.size!==1){$('sitemapStatus').textContent='Sitemap URLs must belong to one website. Remove URLs from other domains and try again.';return}
+ const escapeXml=value=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+ const xml='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+urls.map(url=>'  <url><loc>'+escapeXml(url)+'</loc></url>').join('\n')+'\n</urlset>\n';
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([xml],{type:'application/xml'}));link.download='sitemap.xml';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+ $('sitemapStatus').textContent='Downloaded sitemap.xml with '+urls.length+' URL(s). Publish it on '+[...origins][0]+' before submitting it in Search Console.';
+};
+$('openSitemaps').onclick=()=>window.open('https://search.google.com/search-console/sitemaps','_blank','noopener');
 $('openGsc').onclick=()=>window.open('https://search.google.com/search-console','_blank','noopener');
 $('openSearch').onclick=()=>{if(selected<0||!items[selected]?.ok)return alert('Select a valid URL first.');window.open('https://www.google.com/search?q='+encodeURIComponent('site:'+items[selected].url),'_blank','noopener')};
 render();
